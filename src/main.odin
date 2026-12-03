@@ -46,6 +46,15 @@ _main :: proc() {
 			fmt.eprintln("Error when reading the Logs directory path:", os.error_string(err))
 			os.exit(1)
 		}
+		if !os.exists(absolute_path) {
+			fmt.eprintln("Folder does not exist.")
+			os.exit(1)
+		}
+
+		if !os.is_dir(absolute_path) {
+			fmt.eprintln("The path must point to an existing directory.")
+			os.exit(1)
+		}
 
 		repl.LOGS_DIR = absolute_path
 	}

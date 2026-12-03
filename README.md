@@ -57,12 +57,21 @@ Calls nest, and control flow composes with everything:
 ## Running
 
 ```sh
-make run                      # runs src/main.odin's `program` constant
+make run                           # starts the REPL
 odin run src -- examples/sum.scm   # evaluates a file and prints the result
-make && ./build/lisp_odin     # file mode + REPL
+make && ./build/lisp_odin           # file mode + REPL
+./build/lisp_odin --log-dir logs/  # REPL with debug logs written to logs/
 ```
 
 `examples/*.scm` are runnable sample programs.
+
+### `--log-dir <PATH>`
+
+Optional. Writes the REPL debug logs (`history.log` and `debug.log`) into an
+**existing** directory, resolved to an absolute path at startup. Without the
+flag nothing is logged and no folder is required. Paths that do not exist or
+do not point to a directory are rejected at startup with an error message
+instead of failing mid-session.
 
 ## Layout
 

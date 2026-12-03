@@ -12,7 +12,7 @@ LOGS_DIR: string
 history_file_path :: proc() -> string {
 	return(
 		filepath.join({LOGS_DIR, HISTORY_FILE_NAME}) or_else panic(
-			"Failed to retrieve Debug file path.",
+			"Failed to retrieve History file path.",
 		) \
 	)
 }
@@ -41,6 +41,7 @@ debug_history :: proc(h: ^BufferHistory) {
 	defer strings.builder_destroy(&builder)
 
 	path := history_file_path()
+	defer delete(path)
 
 	file, err := os.open(path, {.Write, .Append, .Create})
 	defer os.close(file)
@@ -65,6 +66,7 @@ debug_file :: proc(buff: ^[dynamic]byte, current_pos: int) {
 	if LOGS_DIR == "" do return
 
 	path := debug_file_path()
+	defer delete(path)
 
 	builder := strings.builder_make()
 	defer strings.builder_destroy(&builder)
