@@ -1,23 +1,14 @@
 package main
 
-import "base:runtime"
 import "core:debug/trace"
 import "core:flags"
+import "core:fmt"
 import "core:os"
-
-// program :: "(begin (define r 10) (* pi (* r r)))"
-// program :: "(+ 10 10)"
-// program :: "(print (+ 10 10))\n(print (+ 20 10))"
-// program :: "(print (+ 10 (* 2 3)))"
-// program :: "(def n 10)(def b 20)(print (+ n b))"
-// program :: "(lambda () (+ 10 10))"
-// program :: "(def myfunc (lambda (a b) (+ a b)))\n(print (myfunc 1 1))"
-program :: "((lambda (a b) (+ a b)) 1 1)"
-
+import "core:path/filepath"
+import "repl"
 
 @(private)
 debug_flag: bool = false
-
 
 main :: proc() {
 
@@ -32,33 +23,9 @@ main :: proc() {
 
 
 CliOptions :: struct {
-	file:  ^os.File `args:"pos=0, requried" usage: "Input file"`,
-	debug: bool `args:"pos=1" usage: "Enable debuging logs"`,
-}
-
-my_custom_type_setter :: proc(
-	data: rawptr,
-	data_type: typeid,
-	unparsed_value: string,
-	args_tag: string,
-) -> (
-	error: string,
-	handled: bool,
-	alloc_error: runtime.Allocator_Error,
-) {
-
-	return
-}
-
-my_custom_flag_checker :: proc(
-	model: rawptr,
-	name: string,
-	value: any,
-	args_tag: string,
-) -> (
-	error: string,
-) {
-	return
+	file:    ^os.File `args:"pos=0, requried" usage: "Input file"`,
+	debug:   bool `args:"pos=1" usage: "Enable debuging logs"`,
+	log_dir: string `usage: "Debug logs directory"`,
 }
 
 _main :: proc() {
@@ -66,16 +33,35 @@ _main :: proc() {
 	options: CliOptions
 	style: flags.Parsing_Style = .Unix
 
-	flags.register_flag_checker(my_custom_flag_checker)
-	flags.register_type_setter(my_custom_type_setter)
 	flags.parse_or_exit(&options, os.args, style)
 
-	// fmt.printfln("%#v", options)
+	defer if options.file != nil {
+		os.close(options.file)
+	}
+
+
+	if options.log_dir != "" {
+		absolute_path, err := filepath.abs(options.log_dir)
+		if err != nil {
+			fmt.eprintln("Error when reading the Logs directory path:", os.error_string(err))
+			os.exit(1)
+		}
+		if !os.exists(absolute_path) {
+			fmt.eprintln("Folder does not exist.")
+			os.exit(1)
+		}
+
+		if !os.is_dir(absolute_path) {
+			fmt.eprintln("The path must point to an existing directory.")
+			os.exit(1)
+		}
+
+		repl.LOGS_DIR = absolute_path
+	}
+
 
 	debug_flag = options.debug
 
 	if options.file != nil do run_file(options.file)
 	else do run_repl()
-
-	os.exit(0)
 }
