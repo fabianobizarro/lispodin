@@ -177,7 +177,7 @@ parse_lambda_expression :: proc(p: ^Parser) -> (exp: LambdaExpression, err: Erro
 
 	for !check(p, .RIGHT_PAREN) {
 
-		if len(params) > MAX_PARAMS_SIZE {
+		if len(params) >= MAX_PARAMS_SIZE {
 			exp = {}
 			err = Parser_Error {
 				kind    = .Max_Parameters_Length,
