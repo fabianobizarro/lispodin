@@ -20,7 +20,6 @@ DefineExpression :: core.DefineExpression
 BeginExpression :: core.BeginExpression
 
 parse_expression :: proc(p: ^Parser) -> (exp: Expression, err: Error) {
-
 	if match(p, .LEFT_PAREN) do return parse_block(p)
 	else if match(p, .IDENTIFIER) do return parse_variable_expression(p)
 	else if match(p, .NUMBER, .STRING, .TRUE, .FALSE) do return parse_literal_expression(p)
@@ -96,6 +95,15 @@ parse_begin_expression :: proc(p: ^Parser) -> (exp: BeginExpression, err: Error)
 parse_define_expression :: proc(p: ^Parser) -> (exp: DefineExpression, err: Error) {
 	_ = previous(p)
 	name := advance(p)
+
+	if name.type != .IDENTIFIER {
+		err = Parser_Error {
+			kind    = .Unexpected_Token,
+			message = fmt.aprintf("Expected an identifier to define, got `%s`.", name.lexeme),
+		}
+		return
+	}
+
 	value := parse_expression(p) or_return
 
 	consume(p, .RIGHT_PAREN, "Expected ')' at the end of the list") or_return
