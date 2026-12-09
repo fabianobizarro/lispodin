@@ -788,3 +788,90 @@ print_returns_no_value :: proc(t: ^testing.T) {
 	testing.expect_value(t, err, nil)
 	testing.expect(t, !has_value)
 }
+
+// ---------------------------------------------------------------------------
+// def of a no-value form — issue #24, now a graceful error
+// ---------------------------------------------------------------------------
+
+// A def whose right-hand side produces no value reports
+// LiteralValue_Parsing_Error instead of panicking (previously the empty
+// Maybe was unwrapped directly and crashed the interpreter).
+
+@(test)
+def_of_no_value_if_reports_error :: proc(t: ^testing.T) {
+	// arrange
+	global_env: core.RuntimeEnvironment
+	make_global_env(&global_env)
+	defer env.destroy(&global_env)
+
+	// act
+	result, err := evaluate_source("(def x (if false 1))", &global_env)
+
+	// assert
+	runtime_err, ok := err.(core.Runtime_Error)
+	_, has_value := result.?
+	testing.expect(t, ok)
+	testing.expect_value(t, runtime_err.kind, .LiteralValue_Parsing_Error)
+	testing.expect_value(t, runtime_err.message, "A value is expected for the def expression")
+	testing.expect(t, !has_value)
+}
+
+@(test)
+def_of_no_value_begin_reports_error :: proc(t: ^testing.T) {
+	// arrange
+	global_env: core.RuntimeEnvironment
+	make_global_env(&global_env)
+	defer env.destroy(&global_env)
+
+	// act
+	result, err := evaluate_source("(def x (begin))", &global_env)
+
+	// assert
+	runtime_err, ok := err.(core.Runtime_Error)
+	_, has_value := result.?
+	testing.expect(t, ok)
+	testing.expect_value(t, runtime_err.kind, .LiteralValue_Parsing_Error)
+	testing.expect_value(t, runtime_err.message, "A value is expected for the def expression")
+	testing.expect(t, !has_value)
+}
+
+@(test)
+def_of_no_value_def_reports_error :: proc(t: ^testing.T) {
+	// arrange
+	global_env: core.RuntimeEnvironment
+	make_global_env(&global_env)
+	defer env.destroy(&global_env)
+
+	// act
+	result, err := evaluate_source("(def x (def y 1))", &global_env)
+
+	// assert
+	runtime_err, ok := err.(core.Runtime_Error)
+	_, has_value := result.?
+	testing.expect(t, ok)
+	testing.expect_value(t, runtime_err.kind, .LiteralValue_Parsing_Error)
+	testing.expect_value(t, runtime_err.message, "A value is expected for the def expression")
+	testing.expect(t, !has_value)
+}
+
+// Control: a def with a real value still binds and produces no value.
+
+@(test)
+def_with_value_still_binds :: proc(t: ^testing.T) {
+	// arrange
+	global_env: core.RuntimeEnvironment
+	make_global_env(&global_env)
+	defer env.destroy(&global_env)
+
+	// act
+	_, def_err := evaluate_source("(def x 5)", &global_env)
+	testing.expect_value(t, def_err, nil)
+
+	result, err := evaluate_source("(+ x 1)", &global_env)
+
+	// assert
+	value, ok := result.?.(core.LiteralValue)
+	testing.expect_value(t, err, nil)
+	testing.expect(t, ok)
+	testing.expect_value(t, value, 6)
+}
