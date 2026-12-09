@@ -249,13 +249,11 @@ evaluate_define :: proc(
 		return
 	}
 
-	fmt.println(value)
 	if func, is_func := value.?.(LambdaFunction); is_func {
 		if func.name == core.ANONYMOUS_LAMBDA_NAME {
 			func.name = identifier
 		}
 	}
-
 
 	env.define(e, identifier, Atom(value.?))
 

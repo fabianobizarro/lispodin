@@ -82,7 +82,6 @@ run :: proc(source: string, e: ^core.RuntimeEnvironment) {
 	result, error := interpreter.evaluate(ast, e)
 	_, ok := result.?
 
-
 	if error != nil do display_error(error)
 	else if ok do display_result(result.?)
 }

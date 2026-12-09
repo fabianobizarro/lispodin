@@ -20,7 +20,10 @@ Working prototype. Scanner, parser, and evaluator are implemented, along with:
 
 496 unit and end-to-end tests cover every builtin and special form (see `make test`).
 
-Known bugs (all with regression guards or ready-to-add pins): escaping closures crash (#23), `def` of a no-value form panics (#24), the lambda parameter limit is off by one (#25), and `def` names are not validated (#26). See `LANGUAGE_SPECS.md` §14.
+Previously tracked language bugs — escaping closures (#23), `def` of a
+no-value form (#24), the parameter-limit off-by-one (#25), and unvalidated
+`def` names (#26) — are all fixed and pinned by regression tests in
+`tests/`.
 
 ## Language
 

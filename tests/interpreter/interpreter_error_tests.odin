@@ -875,3 +875,131 @@ def_with_value_still_binds :: proc(t: ^testing.T) {
 	testing.expect(t, ok)
 	testing.expect_value(t, value, 6)
 }
+
+// ---------------------------------------------------------------------------
+// escaping closures — issue #23, fixed with heap-allocated call frames
+// ---------------------------------------------------------------------------
+
+// The classic closure factory: a lambda RETURNED from a call captures the
+// call frame and stays usable after the call returned. Regression pin for
+// issue #23 — this used to crash with a dangling stack environment.
+
+@(test)
+escaping_closure_make_adder :: proc(t: ^testing.T) {
+	// arrange
+	global_env: core.RuntimeEnvironment
+	make_global_env(&global_env)
+	defer env.destroy(&global_env)
+
+	// act
+	result, err := evaluate_source(
+		"(begin (def make-adder (lambda (n) (lambda (x) (+ x n)))) (def add5 (make-adder 5)) (add5 10))",
+		&global_env,
+	)
+
+	// assert
+	value, ok := result.?.(core.LiteralValue)
+	testing.expect_value(t, err, nil)
+	testing.expect(t, ok)
+	testing.expect_value(t, value, 15)
+}
+
+// Two closures from the same factory carry INDEPENDENT captured frames.
+
+@(test)
+escaping_closures_are_independent :: proc(t: ^testing.T) {
+	// arrange
+	global_env: core.RuntimeEnvironment
+	make_global_env(&global_env)
+	defer env.destroy(&global_env)
+
+	// act
+	_, def_err := evaluate_source(
+		"(begin (def make-adder (lambda (n) (lambda (x) (+ x n)))) (def add5 (make-adder 5)) (def add7 (make-adder 7)))",
+		&global_env,
+	)
+	testing.expect_value(t, def_err, nil)
+
+	add5_result, add5_err := evaluate_source("(add5 10)", &global_env)
+	add7_result, add7_err := evaluate_source("(add7 10)", &global_env)
+
+	// assert
+	v5, ok5 := add5_result.?.(core.LiteralValue)
+	testing.expect_value(t, add5_err, nil)
+	testing.expect(t, ok5)
+	testing.expect_value(t, v5, 15)
+
+	v7, ok7 := add7_result.?.(core.LiteralValue)
+	testing.expect_value(t, add7_err, nil)
+	testing.expect(t, ok7)
+	testing.expect_value(t, v7, 17)
+}
+
+// The factory result can be called directly as a computed operator.
+
+// A zero-parameter lambda's call frame starts EMPTY (no params to define),
+// and its body can still look up variables from enclosing scopes. Pin for
+// the environment-assert regression: freshly init'd envs used to compare
+// variables == nil (this Odin lazily allocates maps), so get() rejected
+// them until init switched to an eager make(map, 1).
+
+@(test)
+zero_arg_closure_body_lookup :: proc(t: ^testing.T) {
+	// arrange
+	global_env: core.RuntimeEnvironment
+	make_global_env(&global_env)
+	defer env.destroy(&global_env)
+
+	// act
+	result, err := evaluate_source(
+		"(begin (def make (lambda () (begin (def n 0) (lambda () n)))) (def f (make)) (f))",
+		&global_env,
+	)
+
+	// assert
+	value, ok := result.?.(core.LiteralValue)
+	testing.expect_value(t, err, nil)
+	testing.expect(t, ok)
+	testing.expect_value(t, value, 0)
+}
+
+// Each call of a closure gets a FRESH frame: a def inside the body binds
+// per-call (the language has no set!), so a counter-style closure always
+// restarts from the captured value — two calls sum to 2, not 3.
+
+@(test)
+counter_style_closure_fresh_frame_per_call :: proc(t: ^testing.T) {
+	// arrange
+	global_env: core.RuntimeEnvironment
+	make_global_env(&global_env)
+	defer env.destroy(&global_env)
+
+	// act
+	result, err := evaluate_source(
+		"(begin (def make-counter (lambda () (begin (def n 0) (lambda () (begin (def n (+ n 1)) n))))) (def c1 (make-counter)) (def x (c1)) (def y (c1)) (+ x y))",
+		&global_env,
+	)
+
+	// assert
+	value, ok := result.?.(core.LiteralValue)
+	testing.expect_value(t, err, nil)
+	testing.expect(t, ok)
+	testing.expect_value(t, value, 2)
+}
+
+@(test)
+escaping_closure_called_as_operator :: proc(t: ^testing.T) {
+	// arrange
+	global_env: core.RuntimeEnvironment
+	make_global_env(&global_env)
+	defer env.destroy(&global_env)
+
+	// act
+	result, err := evaluate_source("(((lambda (n) (lambda (x) (* x n))) 6) 7)", &global_env)
+
+	// assert
+	value, ok := result.?.(core.LiteralValue)
+	testing.expect_value(t, err, nil)
+	testing.expect(t, ok)
+	testing.expect_value(t, value, 42)
+}

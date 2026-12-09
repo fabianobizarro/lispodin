@@ -56,16 +56,14 @@ call :: proc(
 	result: Maybe(Atom),
 	err: Error,
 ) {
+	function_env := create_runtime_environment()
 
-	function_env: RuntimeEnvironment
-	defer env.destroy(&function_env)
-
-	env.init(&function_env, lambda.closure)
+	env.init(function_env, lambda.closure)
 	for param, i in lambda.expression.params {
-		env.define(&function_env, param.lexeme, args[i])
+		env.define(function_env, param.lexeme, args[i])
 	}
 
-	result, err = interpreter(lambda.expression.body, &function_env)
+	result, err = interpreter(lambda.expression.body, function_env)
 
 	return
 }

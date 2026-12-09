@@ -6,7 +6,7 @@ Environment :: struct($T: typeid) {
 }
 
 init :: proc(e: ^$E/Environment($T), enclosing: ^E = nil) {
-	e.variables = make(map[string]T)
+	e.variables = make(map[string]T, 1)
 	e.enclosing = enclosing
 }
 
@@ -22,7 +22,7 @@ destroy :: proc(e: ^$E/Environment($T), recurring := false) {
 
 get :: proc(e: ^$E/Environment($T), name: string) -> (T, bool) {
 	assert(e != nil)
-	assert(e.variables != nil)
+	// assert(e.variables != nil)
 
 	if value, ok := e.variables[name]; ok do return value, true
 	if e.enclosing != nil do return get(e.enclosing, name)
