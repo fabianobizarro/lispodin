@@ -443,23 +443,26 @@ def_parses_name_and_value :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(value.args), 2)
 }
 
-// QUIRK: the parser does not validate that a def name is an IDENTIFIER —
-// keywords, numbers, and strings are all accepted and silently bound to
-// names that can never be looked up. Pinned as-is; flagged for a decision
-// (validate `def.name` in parse_define_expression and report a parse error).
+// A def name must be an identifier: keywords are rejected with a parse
+// error (issue #26 — previously keywords, numbers, and strings were all
+// silently accepted and bound to unusable names).
 
 @(test)
-def_name_is_not_validated :: proc(t: ^testing.T) {
+def_non_identifier_name_reports_error :: proc(t: ^testing.T) {
 	// act
 	exps, errs := parse_source(t, "(def if 1)")
 	defer delete(exps)
 	defer delete(errs)
 
 	// assert
-	testing.expect_value(t, len(errs), 0)
-	def, ok := exps[0].(core.DefineExpression)
+	testing.expect_value(t, len(errs), 1)
+	testing.expect_value(t, len(exps), 0)
+
+	parser_err, ok := errs[0].(core.Parser_Error)
 	testing.expect(t, ok)
-	testing.expect_value(t, def.name.lexeme, "if")
+	testing.expect_value(t, parser_err.kind, .Unexpected_Token)
+	testing.expect_value(t, parser_err.message, "Expected an identifier to define, got `if`.")
+	delete(parser_err.message)
 }
 
 // ---------------------------------------------------------------------------
@@ -488,4 +491,58 @@ keyword_in_argument_position_reports_error :: proc(t: ^testing.T) {
 		}
 	}
 	testing.expect(t, found)
+}
+
+// ---------------------------------------------------------------------------
+// error sync — skip to the next form start after a parse error
+// ---------------------------------------------------------------------------
+
+// REGRESSION GUARD: after a parse error the parser must sync to the next
+// form start and keep parsing the remaining forms. Currently FAILS — sync
+// has empty case bodies, and Odin has no fallthrough, so only the final
+// case (.OR) returns; every other case falls out of the switch and sync
+// runs to EOF, dropping everything after the first error.
+
+@(test)
+sync_recovers_subsequent_forms :: proc(t: ^testing.T) {
+	// act
+	exps, errs := parse_source(t, ")\n(+ 1 2)\n(* 3 4)")
+	defer delete(exps)
+	defer delete(errs)
+
+	// assert
+	testing.expect_value(t, len(errs), 1)
+	testing.expect_value(t, len(exps), 2)
+}
+
+// REGRESSION GUARD: a malformed form is abandoned and the next form still
+// parses — one error, no cascades. Currently FAILS for the same reason.
+
+@(test)
+sync_abandons_malformed_form_recovers_next :: proc(t: ^testing.T) {
+	// act
+	exps, errs := parse_source(t, "(+ if 1)\n(+ 2 2)")
+	defer delete(exps)
+	defer delete(errs)
+
+	// assert
+	testing.expect_value(t, len(errs), 1)
+	testing.expect_value(t, len(exps), 1)
+}
+
+// After the sync fix, bare atoms between an error and the next form are
+// skipped (only `(` and keywords are sync points). Pinned as-is with a
+// NOTE: if literals/identifiers ever become sync points, flip this
+// deliberately.
+
+@(test)
+sync_skips_atoms_between_error_and_next_form :: proc(t: ^testing.T) {
+	// act
+	exps, errs := parse_source(t, ")\n42\n(+ 1 2)")
+	defer delete(exps)
+	defer delete(errs)
+
+	// assert
+	testing.expect_value(t, len(errs), 1)
+	testing.expect_value(t, len(exps), 1)
 }

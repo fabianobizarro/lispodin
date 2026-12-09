@@ -110,7 +110,9 @@ evaluate_if_expression :: proc(
 		return evaluate_expression(exp.else_branch^, e)
 	}
 
-	return nil, nil
+	result = nil
+	err = nil
+	return
 }
 
 evaluate_variable :: proc(
@@ -238,6 +240,14 @@ evaluate_define :: proc(
 	identifier := def.name.lexeme
 
 	value := evaluate_expression(def.value^, e) or_return
+
+	if _, has_value := value.?; !has_value {
+		err = Runtime_Error {
+			kind    = .LiteralValue_Parsing_Error,
+			message = "A value is expected for the def expression",
+		}
+		return
+	}
 
 	if func, is_func := value.?.(LambdaFunction); is_func {
 		if func.name == core.ANONYMOUS_LAMBDA_NAME {
